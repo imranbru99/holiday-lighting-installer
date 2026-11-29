@@ -21,17 +21,19 @@ class ProjectResource extends Resource
     public static function form(Form $form): Form
     {
         return $form->schema([
-            Forms\Components\TextInput::make('job_number')->required()->unique(ignoreRecord: true)->default(fn () => 'JOB-'.now()->format('ymd').'-'.random_int(100, 999)),
+            Forms\Components\TextInput::make('job_number')->required()->unique(ignoreRecord: true)->default(fn () => 'JOB-'.now()->format('ymd').'-'.random_int(100,999)),
             Forms\Components\Select::make('customer_id')->relationship('customer', 'name')->searchable()->required()->preload(),
             Forms\Components\TextInput::make('title')->required()->maxLength(180)->columnSpanFull(),
             Forms\Components\Select::make('service_type')->options([
-                'roofline-c9' => 'Roofline C9',
-                'permanent-led' => 'Permanent LED Track',
-                'commercial-displays' => 'Commercial Displays',
-                'wreaths-garland' => 'Wreaths & Garland',
-                'tree-wraps' => 'Tree & Landscape Wraps',
-                'takedown-storage' => 'Takedown & Storage',
-            ])->required(),
+                'install' => 'Install',
+                'repair' => 'Repair',
+                'maintenance' => 'Maintenance',
+                'inspection' => 'Inspection',
+                'consulting' => 'Consulting',
+                'recurring' => 'Recurring service',
+                'emergency' => 'Emergency',
+                'other' => 'Other',
+            ])->searchable()->required(),
             Forms\Components\Select::make('status')->options([
                 'quoted' => 'Quoted',
                 'scheduled' => 'Scheduled',
@@ -40,11 +42,15 @@ class ProjectResource extends Resource
                 'invoiced' => 'Invoiced',
                 'cancelled' => 'Cancelled',
             ])->required()->default('quoted'),
-            Forms\Components\TextInput::make('sq_ft')
-                ->label('Linear feet')
-                ->numeric()
-                ->suffix('linear ft')
-                ->helperText('Stored in sq_ft column — enter roofline or display length in linear feet'),
+            Forms\Components\Select::make('priority')->options([
+                'low' => 'Low',
+                'normal' => 'Normal',
+                'high' => 'High',
+                'urgent' => 'Urgent',
+            ])->default('normal')->required(),
+            Forms\Components\TextInput::make('percent_complete')->numeric()->minValue(0)->maxValue(100)->suffix('%')->default(0),
+            Forms\Components\Select::make('assigned_to')->relationship('assignee', 'name')->searchable()->preload(),
+            Forms\Components\TextInput::make('sq_ft')->numeric()->label('Area')->suffix('sq ft'),
             Forms\Components\TextInput::make('quoted_amount')->numeric()->prefix('$'),
             Forms\Components\TextInput::make('final_amount')->numeric()->prefix('$'),
             Forms\Components\DatePicker::make('start_date'),
@@ -68,16 +74,15 @@ class ProjectResource extends Resource
                 'gray' => 'invoiced',
                 'danger' => 'cancelled',
             ]),
-            Tables\Columns\TextColumn::make('service_type')->label('Service')->formatStateUsing(fn (?string $state) => match ($state) {
-                'roofline-c9' => 'Roofline C9',
-                'permanent-led' => 'Permanent LED',
-                'commercial-displays' => 'Commercial',
-                'wreaths-garland' => 'Wreaths',
-                'tree-wraps' => 'Tree wraps',
-                'takedown-storage' => 'Takedown',
-                default => $state,
-            }),
-            Tables\Columns\TextColumn::make('sq_ft')->label('Linear ft')->suffix(' ft'),
+            Tables\Columns\BadgeColumn::make('priority')->colors([
+                'gray' => 'low',
+                'info' => 'normal',
+                'warning' => 'high',
+                'danger' => 'urgent',
+            ]),
+            Tables\Columns\TextColumn::make('percent_complete')->suffix('%')->sortable(),
+            Tables\Columns\TextColumn::make('assignee.name')->label('Assigned')->toggleable(),
+            Tables\Columns\TextColumn::make('sq_ft')->label('Sq Ft')->suffix(' sf'),
             Tables\Columns\TextColumn::make('quoted_amount')->money('USD'),
             Tables\Columns\TextColumn::make('start_date')->date(),
         ])->filters([
@@ -85,13 +90,8 @@ class ProjectResource extends Resource
                 'quoted' => 'Quoted', 'scheduled' => 'Scheduled', 'in_progress' => 'In Progress',
                 'completed' => 'Completed', 'invoiced' => 'Invoiced', 'cancelled' => 'Cancelled',
             ]),
-            Tables\Filters\SelectFilter::make('service_type')->options([
-                'roofline-c9' => 'Roofline C9',
-                'permanent-led' => 'Permanent LED',
-                'commercial-displays' => 'Commercial',
-                'wreaths-garland' => 'Wreaths',
-                'tree-wraps' => 'Tree wraps',
-                'takedown-storage' => 'Takedown',
+            Tables\Filters\SelectFilter::make('priority')->options([
+                'low' => 'Low', 'normal' => 'Normal', 'high' => 'High', 'urgent' => 'Urgent',
             ]),
         ])->actions([
             Tables\Actions\EditAction::make(),
